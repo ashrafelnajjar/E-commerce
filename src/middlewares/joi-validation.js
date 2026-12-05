@@ -1,27 +1,23 @@
 const AppError = require("../utils/AppError");
 
+const joivalidation = (schema) => (req, res, next) => {
+  for (const target of ["params", "body", "query"]) {
+    if (!schema[target]) continue;
 
-const joivalidation = (schema) => {
-  return (req, res, next) => {
-    const targets = ['params', 'body', 'query'];
+    const { error, value } = schema[target].validate(req[target], {
+      abortEarly: false,
+      stripUnknown: true,
+    });
 
-    for (const target of targets) {
-      if (schema[target]) {
-        const { error } = schema[target].validate(req[target], {
-          abortEarly: false,
-        });
-
-        if (error) {
-          const errorMessage = error.details
-            .map((err) => err.message)
-            .join(", ");
-          return next(new AppError(errorMessage, 400));
-        }
-      }
+    if (error) {
+      const message = error.details.map((d) => d.message).join(", ");
+      return next(new AppError(message, 400));
     }
 
-    next();
-  };
+    if (target === "query") Object.assign(req.query, value);
+    else req[target] = value;
+  }
+  next();
 };
 
 module.exports = joivalidation;

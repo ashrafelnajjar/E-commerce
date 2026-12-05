@@ -1,19 +1,18 @@
 const express = require("express");
 const router = express.Router();
-const {
-  getOrderByid,
-  getMyOrders,
-  createOrder,
-  cancelOrder,
-} = require("../controllers/order");
-const { createOrderSchema, getOrderByidSchema, removeOrderSchema } =require("../validators/order")
-const joivalidation = require("../middlewares/joi-validation");
+
 const auth = require("../middlewares/auth");
+const joivalidation = require("../middlewares/joi-validation");
+const { createOrderSchema, orderIdParamSchema, listOrdersSchema } = require("../validators/order");
+const { createOrder, getMyOrders, getOrder, cancelOrder } = require("../controllers/order");
+const { payOrder } = require("../controllers/paymob");
+const restrictTo = require("../middlewares/restrictTo")
 
-router.get("/:id" , auth , joivalidation(getOrderByidSchema) , getOrderByid)
-router.get("/" , auth , getMyOrders)
-router.post("/" , auth ,joivalidation(createOrderSchema) , createOrder)
-router.delete("/:id" , auth ,joivalidation(removeOrderSchema) , cancelOrder)
+router.post("/",auth, joivalidation(createOrderSchema), createOrder);
+router.get("/",auth, joivalidation(listOrdersSchema), getMyOrders);
+router.get("/:id", auth,joivalidation(orderIdParamSchema), getOrder);
+router.post("/:id/pay",auth, joivalidation(orderIdParamSchema), payOrder);
+router.delete("/:id", auth, joivalidation(orderIdParamSchema,), cancelOrder);
 
 
-module.exports = router
+module.exports = router;

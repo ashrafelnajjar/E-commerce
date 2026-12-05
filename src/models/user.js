@@ -12,11 +12,10 @@ const userSchema = new mongoose.Schema(
       validate: /\S+@\S+\.\S+/,
       unique: true,
     },
-    passwordResetToken: String,
-    passwordResetExpires: Date,
-    roles: {
+
+    role: {
       type: String,
-      enum: ["Costumer", "Admin"],
+      enum: ["Costumer", "admin"],
       default: "Costumer",
     },
     phones: { type: String },
@@ -50,17 +49,6 @@ userSchema.pre("save", async function () {
   this.password = await bcrypt.hash(this.password, 10);
 });
 
-userSchema.methods.createPasswordResetToken = function () {
-  const resetToken = crypto.randomBytes(32).toString("hex");
-
-  this.passwordResetToken = crypto
-    .createHash("sha256")
-    .update(resetToken)
-    .digest("hex");
-  this.passwordResetExpires = Date.now() + 10 * 60 * 1000;
-
-  return resetToken
-};
 
 const user = mongoose.model("user", userSchema);
 module.exports = user;

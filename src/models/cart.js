@@ -10,7 +10,7 @@ const cartSchema = new mongoose.Schema(
           ref: "product",
           trim: true,
         },
-        variantId: mongoose.Schema.Types.ObjectId,
+        variant: mongoose.Schema.Types.ObjectId,
         quantity: {
           type: Number,
           default: 1,

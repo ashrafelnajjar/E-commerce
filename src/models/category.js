@@ -10,8 +10,13 @@ const categorySchema = new mongoose.Schema({
   slug: {
     type: String,
     lowercase: true,
+    required : true,
+    unique : true
   },
-  image: string,
+  description: {
+    type: String,
+    required: true,
+  },
 });
 const category = mongoose.model("category", categorySchema);
 module.exports = category;

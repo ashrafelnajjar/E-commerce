@@ -2,168 +2,271 @@ const AppError = require("../utils/AppError");
 const Cart = require("../models/cart");
 const Product = require("../models/product");
 
-//add
 const addCart = async (req, res) => {
   const { productId, variantId, quantity } = req.body;
-  const product = await Product.findById(productId);
-  if (!product) throw new AppError("product not found", 404);
+  const product = await Product.findOne(
+    { _id: productId, isAvailable: true, "variants._id": variantId },
+    {
+      name: 1,
+      description: 1,
+      category: 1,
+      ratingAverage: 1,
+      isAvailable: 1,
+      "variants.$": 1,
+    },
+  ).populate("category", "name slug");
 
-  let stock = product.stock;
-  let productprice = product.price;
-  let variant = null;
-  if (variantId) {
-    variant = product.variants.id(variantId);
-    if (!variant) throw new AppError("specific type of product not found", 404);
-    productprice = variant.price;
-    stock = variant.stock;
+  if (!product || !product.isAvailable)
+    throw new AppError("product not found", 404);
+
+  const variant = product.variants.find(
+    (v) => v._id.toString() === variantId.toString(),
+  );
+  if (!variant) {
+    return next(new AppError("الـ variant غير موجود", 404));
   }
-  if (stock < quantity)
-    throw new AppError(`"there are only ${stock} piece of this product"`);
 
+  if (quantity < 1)
+    throw new AppError("quantity must be greateror equal than 1", 409);
+  const productprice = variant.price;
+  const stock = variant.stock;
+  // console.log(stock);
+  // console.log(productprice);
+  if (stock < quantity || stock === 0)
+    throw new AppError(`there are only ${stock} piece of this product`, 404);
   let cart = await Cart.findOne({ user: req.user._id });
   if (!cart) {
     cart = await Cart.create({
       user: req.user._id,
       cartItems: {
-        product: productId,
-        variant: variantId,
+        product: product,
+        variant: variant,
         quantity,
-        price: productprice,
+        Price: productprice,
       },
       totalPrice: quantity * productprice,
     });
   } else {
     const cartindex = cart.cartItems.findIndex(
       (item) =>
-        item.product.toString() === productId &&
-        (variantId ? item.variantId.toString() === variantId : true),
+        item.product?.toString() === productId.toString() &&
+        item.variant?.toString() === variantId.toString(),
     );
     if (cartindex >= 0) {
-      cart.cartItems[cartindex].quantity += quantity;
-    } else {
-      cart.cartItems.push({
-        product: productId,
-        variant: variantId,
-        quantity,
-        price: productprice,
-      });
-    }
-    ((cart.totalPrice = cart.cartItems.reduce(
-      (acc, item) => acc + item.Price * item.quantity,
-    )),
-      0);
-    await cart.save();
-  }
-  stock -= quantity;
-  await product.save();
-
-  res.status(200).json({
-    status: "success",
-    message: "تمت إضافة المنتج للسلة بنجاح",
-    data: { cart },
-  });
-};
-
-const getCart = async (req, res) => {
-  const cart = await Cart.findOne({ user: req.user._id }).populate({
-    path: "cartItems.product",
-    select: "title imagfeature description",
-  });
-  if (!cart) throw new AppError("cart is empty", 404);
-  res.status(200).json({
-    message: "success",
-    data: { cart },
-  });
-};
-const updateCart = async (req, res, next) => {
-  const itemId = req.params.itemId;
-  const { quantity } = req.body;
-
-  if (!quantity || quantity <= 0) {
-    throw new AppError("Please provide a valid quantity greater than 0", 400);
-  }
-  const cart = await Cart.findOne({ user: req.user._id });
-  if (!cart) throw new AppError("Cart not found", 404);
-  const itemIndex = cart.cartItems.findIndex(
-    (item) => item._id.toString() === itemId,
-  );
-  if (itemIndex === -1) {
-    throw new AppError("Item not found in cart", 404);
-  }
-  const cartItem = cart.cartItems[itemIndex];
-  const oldQuantity = cartItem.quantity;
-  const quantityDifference = quantity - oldQuantity;
-  if (quantityDifference === 0) {
-    return res.status(200).json({ status: "success", data: { cart } });
-  }
-  const product = await Product.findById(cartItem.product);
-  if (!product) throw new AppError("Product not found", 404);
-  let targetStockHolder = product;
-  if (cartItem.variantId) {
-    targetStockHolder = product.variants.id(cartItem.variantId);
-    if (!targetStockHolder) {
-      throw new AppError("Product variant not found", 404);
-    }
-  }
-
-  if (quantityDifference > 0 && targetStockHolder.stock < quantityDifference) {
-    throw new AppError(
-      `Not enough stock available. Only ${targetStockHolder.stock} pieces left`,
-      400,
-    );
-  }
-
-  targetStockHolder.stock -= quantityDifference;
-  await product.save();
-
-  cartItem.quantity = quantity;
-
-  cart.totalPrice = cart.cartItems.reduce(
-    (acc, item) => acc + item.price * item.quantity,
-    0,
-  );
-
-  await cart.save();
-  return res.status(200).json({ status: "success", data: { cart } });
-};
-const removeCart = async (req, res, next) => {
-  const itemId = req.params.itemId;
-  const cart = await Cart.findOne({ user: req.user._id });
-  if (!cart) throw new AppError("cart not found", 404);
-  const itemIndex = cart.cartItems.findIndex(
-    (item) => item._id.toString() === itemId,
-  );
-
-  if (itemIndex === -1) {
-    throw new AppError("item not found in cart", 404);
-  }
-
-  const cartItem = cart.cartItems[itemIndex];
-
-  const product = await Product.findById(cartItem.product);
-  if (product) {
-    if (cartItem.variantId) {
-      const variant = product.variants.id(cartItem.variantId);
-      if (variant) {
-        variant.stock += cartItem.quantity;
+      if (stock < cart.cartItems[cartindex].quantity + quantity) {
+        throw new AppError(`only ${variant.stock} piece(s) available`, 409);
+      } else {
+        cart.cartItems[cartindex].quantity += quantity;
       }
     } else {
-      product.stock += cartItem.quantity;
+      cart.cartItems.push({
+        product: product,
+        variant: variant,
+        quantity,
+        Price: productprice,
+      });
     }
-    await product.save();
+    cart.totalPrice = cart.cartItems.reduce(
+      (acc, item) => acc + Number(item.Price) * Number(item.quantity),
+      0,
+    );
   }
-  cart.cartItems.splice(itemIndex, 1);
-  cart.totalPrice = cart.cartItems.reduce(
-    (acc, item) => acc + item.Price * item.quantity,
-    0,
-  );
   await cart.save();
-
   res.status(200).json({
     status: "success",
-    message: "تم حذف المنتج وإرجاع الكمية للمخزون بنجاح",
-    data: { cart },
+    message: "The product has been successfully added to the cart.",
+    data: {
+      product,
+    },
   });
+};
+
+const getCart = async (req, res, next) => {
+  try {
+    const userId = req.user?._id;
+    const cart = await Cart.findOne({ user: userId }).populate({
+      path: "cartItems.product",
+      select: "name description category ratingAverage isAvailable variants",
+    });
+
+    if (!cart) {
+      return res.status(200).json({
+        status: "success",
+        data: {
+          cart: {
+            user: userId,
+            cartItems: [],
+            totalPrice: 0,
+            itemsCount: 0,
+          },
+        },
+      });
+    }
+
+    const cartObj = cart.toObject();
+
+    const formattedItems = cartObj.cartItems.map((item) => {
+      const productDoc = item.product;
+      const matchedVariant = productDoc?.variants?.find(
+        (v) => v._id?.toString() === item.variant?.toString(),
+      );
+
+      let cleanProduct = null;
+      if (productDoc) {
+        const { variants, ...restProduct } = productDoc;
+        cleanProduct = restProduct;
+      }
+
+      const quantity = Number(item.quantity) || 0;
+      const unitPrice = Number(item.Price ?? matchedVariant?.price) || 0;
+
+      return {
+        _id: item._id,
+        product: cleanProduct,
+        variant: matchedVariant || null,
+        quantity,
+        Price: unitPrice,
+        itemTotal: quantity * unitPrice,
+      };
+    });
+
+    const totalPrice = formattedItems.reduce(
+      (sum, item) => sum + item.itemTotal,
+      0,
+    );
+
+    const itemsCount = formattedItems.reduce(
+      (sum, item) => sum + item.quantity,
+      0,
+    );
+
+    return res.status(200).json({
+      status: "success",
+      data: {
+        cart: {
+          _id: cartObj._id,
+          user: cartObj.user,
+          cartItems: formattedItems,
+          totalPrice,
+          itemsCount,
+          updatedAt: cartObj.updatedAt,
+        },
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+const updateCart = async (req, res, next) => {
+  try {
+    const userId = req.user?._id;
+    const { quantity } = req.body;
+    const { itemId } = req.params;
+    const newQty = Number(quantity);
+
+    if (Number.isNaN(newQty)) {
+      return next(new AppError("the number must be integer", 400));
+    }
+
+    const cart = await Cart.findOne({ user: userId });
+    if (!cart) {
+      throw new AppError("cart not found", 404);
+    }
+
+    const itemIndex = cart.cartItems.findIndex((item) => {
+      if (itemId) {
+        return item._id?.toString() === itemId.toString();
+      }
+
+    });
+
+    if (itemIndex === -1) {
+      return next(new AppError("item not found", 404));
+    }
+
+    // لو الكمية <= 0 نحذف العنصر من السلة
+    if (newQty <= 0) {
+      cart.cartItems.splice(itemIndex, 1);
+    } else {
+      const targetItem = cart.cartItems[itemIndex];
+
+      //check el product mogood wla laa
+      const product = await Product.findById(targetItem.product).select(
+        "price isAvailable variants",
+      );
+
+      if (!product || !product.isAvailable) {
+        return next(new AppError("المنتج غير متاح حالياً", 404));
+      }
+
+      const matchedVariant = product.variants?.find(
+        (v) => v._id?.toString() === targetItem.variant?.toString(),
+      );
+      const availableStock = matchedVariant
+        ? Number(matchedVariant.stock)
+        : Number(product.stock);
+
+      if (Number.isNaN(availableStock) || newQty > availableStock) {
+        return next(
+          new AppError(
+            `الكمية المتاحة فقط ${Math.max(0, availableStock || 0)} قطعة`,
+            409,
+          ),
+        );
+      }
+      ///
+
+      const unitPrice = Number(matchedVariant?.price) || 0;
+      targetItem.quantity = newQty;
+      targetItem.Price = unitPrice;
+    }
+
+    cart.totalPrice = cart.cartItems.reduce((sum, item) => {
+      const p = Number(item.Price) || 0;
+      const q = Number(item.quantity) || 0;
+      return sum + p * q;
+    }, 0);
+
+    await cart.save();
+
+    return res.status(200).json({
+      status: "success",
+      message: newQty <= 0 ? "تم حذف العنصر من السلة" : "تم تحديث السلة بنجاح",
+      data: { cart },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+const removeCart = async (req, res, next) => {
+  try {
+    const {itemId} = req.params;
+    const cart = await Cart.findOne({ user: req.user._id });
+    if (!cart) throw new AppError("cart not found", 404);
+    const itemIndex = cart.cartItems.findIndex(
+      (item) => item._id.toString() === itemId.toString(),
+    );
+
+    if (itemIndex === -1) {
+      throw new AppError("item not found in cart", 404);
+    }
+
+    cart.cartItems.splice(itemIndex, 1);
+
+    cart.totalPrice = cart.cartItems.reduce(
+      (acc, item) => acc + item.Price * item.quantity,
+      0,
+    );
+    await cart.save();
+
+    res.status(200).json({
+      status: "success",
+      message: "deleted successfully",
+      data: { cart },
+    });
+  } catch (err) {
+    next(err);
+  }
 };
 
 module.exports = { getCart, addCart, updateCart, removeCart };

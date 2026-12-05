@@ -1,17 +1,17 @@
 {
-  "name": "first_app",
+  "name": "e-commerce",
   "version": "1.0.0",
   "description": "",
   "keywords": [
     "iti"
   ],
   "license": "ISC",
-  "author": "hesham",
+  "author": "ashraf",
   "type": "commonjs",
-  "main": "index.js",
+  "main": "app.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js",
+    "start": "node app.js",
+    "dev": "nodemon app.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
@@ -20,14 +20,17 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.2",
     "imagekit": "^6.0.0",
+    "ioredis": "^6.0.0",
     "joi": "^18.2.5",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.4",
     "morgan": "^1.11.0",
     "multer": "^2.2.0",
     "nodemailer": "^10.0.10",
-    "redis": "^6.2.1",
+    "rate-limit-redis": "^6.0.2",
+    "redis": "^6.3.0",
     "stripe": "^23.0.0"
   },
   "devDependencies": {
