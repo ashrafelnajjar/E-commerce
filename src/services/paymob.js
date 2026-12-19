@@ -5,7 +5,9 @@ const BASE_URL = "https://accept.paymob.com";
 
 // بيعمل intention (طلب دفع) ويرجّع client_secret
 const createIntention = async (order, user) => {
-  const [firstName, ...rest] = order.shippingAddress.fullName.trim().split(/\s+/);
+  const [firstName, ...rest] = order.shippingAddress.fullName
+    .trim()
+    .split(/\s+/);
 
   const body = {
     amount: Math.round(order.total * 100), // بالقرش
@@ -34,8 +36,9 @@ const createIntention = async (order, user) => {
     },
     special_reference: String(order._id), // بيرجع لنا في الـ webhook (merchant_order_id)
     notification_url: `${process.env.APP_URL}/paymob/webhook`,
+    redirection_url :`${process.env.APP_URL}/payment-result`
   };
-  if (process.env.FRONTEND_URL) body.redirection_url = `${process.env.FRONTEND_URL}/payment-result`;
+ 
 
   const res = await fetch(`${BASE_URL}/v1/intention/`, {
     method: "POST",
@@ -51,23 +54,43 @@ const createIntention = async (order, user) => {
     console.error("Paymob intention failed:", res.status, JSON.stringify(data));
     throw new AppError("Could not start the payment, please try again", 502);
   }
-  return { clientSecret: data.client_secret, intentionOrderId: data.intention_order_id };
+  return {
+    clientSecret: data.client_secret,
+    intentionOrderId: data.intention_order_id,
+  };
 };
 
 const checkoutUrl = (clientSecret) =>
   `https://eg.checkout.paymob.com/?publicKey=${encodeURIComponent(
-    process.env.PAYMOB_PUBLIC_KEY
+    process.env.PAYMOB_PUBLIC_KEY,
   )}&clientSecret=${encodeURIComponent(clientSecret)}`;
 
 // ترتيب الحقول ثابت حسب توثيق Paymob (Transaction Processed callback)
 const HMAC_FIELDS = [
-  "amount_cents", "created_at", "currency", "error_occured", "has_parent_transaction",
-  "id", "integration_id", "is_3d_secure", "is_auth", "is_capture", "is_refunded",
-  "is_standalone_payment", "is_voided", "order.id", "owner", "pending",
-  "source_data.pan", "source_data.sub_type", "source_data.type", "success",
+  "amount_cents",
+  "created_at",
+  "currency",
+  "error_occured",
+  "has_parent_transaction",
+  "id",
+  "integration_id",
+  "is_3d_secure",
+  "is_auth",
+  "is_capture",
+  "is_refunded",
+  "is_standalone_payment",
+  "is_voided",
+  "order.id",
+  "owner",
+  "pending",
+  "source_data.pan",
+  "source_data.sub_type",
+  "source_data.type",
+  "success",
 ];
 
-const pick = (obj, path) => path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+const pick = (obj, path) =>
+  path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
 
 const buildHmacString = (obj) =>
   HMAC_FIELDS.map((f) => {

@@ -34,7 +34,7 @@ const orderSchema = new mongoose.Schema(
     total: { type: Number, required: true, min: 0 },
     paymobOrderId: String,
     paymentTransactionId: String,
-    expiresAt: Date, // للدفع الأونلاين: لو ما اتدفعش قبله الأوردر يتلغي والمخزون يرجع
+    expiresAt:  Date // للدفع الأونلاين: لو ما اتدفعش قبله الأوردر يتلغي والمخزون يرجع
   },
   { timestamps: true }
 );

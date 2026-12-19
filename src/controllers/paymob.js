@@ -5,8 +5,14 @@ const paymob = require("../services/paymob");
 
 // بيبدأ الدفع لأوردر أونلاين ويرجّع لينك الدفع
 const startPayment = async (order, user) => {
-  const { clientSecret, intentionOrderId } = await paymob.createIntention(order, user);
-  await Order.updateOne({ _id: order._id }, { paymobOrderId: String(intentionOrderId) });
+  const { clientSecret, intentionOrderId } = await paymob.createIntention(
+    order,
+    user,
+  );
+  await Order.updateOne(
+    { _id: order._id },
+    { paymobOrderId: String(intentionOrderId) },
+  );
   return paymob.checkoutUrl(clientSecret);
 };
 
@@ -15,9 +21,14 @@ const payOrder = async (req, res) => {
   const order = await Order.findOne({ _id: req.params.id, user: req.user._id });
   if (!order) throw new AppError("Order not found", 404);
 
-  if (order.paymentMethod !== "online") throw new AppError("This order is not an online-payment order", 400);
-  if (order.paymentStatus === "paid") throw new AppError("This order is already paid", 409);
-  if (order.status !== "pending" || (order.expiresAt && order.expiresAt < new Date())) {
+  if (order.paymentMethod !== "online")
+    throw new AppError("This order is not an online-payment order", 400);
+  if (order.paymentStatus === "paid")
+    throw new AppError("This order is already paid", 409);
+  if (
+    order.status !== "pending" ||
+    (order.expiresAt && order.expiresAt < new Date())
+  ) {
     throw new AppError("This order has expired, please place a new one", 410);
   }
 
@@ -33,36 +44,63 @@ const paymobWebhook = async (req, res) => {
   }
 
   // نلاقي الأوردر: special_reference أولًا، وبعدين رقم الـ order بتاع Paymob
-  const ref = obj.order?.merchant_order_id;
+  const ref = String(obj.order?.merchant_order_id || "");
+  const match = ref.match(/^[0-9a-fA-F]{24}/);
+  if (!match) {
+    return res.sendStatus(200);
+  }
+  const orderId = match[0];
+
   const order =
-    (mongoose.isValidObjectId(ref) && (await Order.findById(ref))) ||
-    (obj.order?.id && (await Order.findOne({ paymobOrderId: String(obj.order.id) })));
+    (mongoose.isValidObjectId(orderId) && (await Order.findById(orderId))) ||
+    (obj.order?.id &&
+      (await Order.findOne({ paymobOrderId: String(obj.order.id) })));
 
   if (!order) {
-    console.warn("Paymob webhook: order not found", ref, obj.order?.id);
+    console.warn("Paymob webhook: order not found", orderId, obj.order?.id);
     return res.sendStatus(200); // 200 عشان Paymob ما يعيدش الإرسال على أوردر مش موجود
   }
 
-  const paid = obj.success === true && obj.pending === false && !obj.is_refunded && !obj.is_voided;
+  const paid = obj.success === true && obj.pending === false;
   if (!paid) {
     // فشل أو لسه pending: الأوردر يفضل unpaid لحد ما يدفع أو يخلص وقته
     return res.sendStatus(200);
   }
 
   // المبلغ لازم يساوي إجمالي الأوردر بالظبط
-  if (Number(obj.amount_cents) !== Math.round(order.total * 100) || obj.currency !== "EGP") {
-    console.error("Paymob webhook: amount mismatch", String(order._id), obj.amount_cents, order.total);
+  if (
+    Number(obj.amount_cents) !== Math.round(order.total * 100) ||
+    obj.currency !== "EGP"
+  ) {
+    console.error(
+      "Paymob webhook: amount mismatch",
+      String(order._id),
+      obj.amount_cents,
+      order.total,
+    );
     return res.sendStatus(200);
   }
 
   // atomic + idempotent: بينجح مرة واحدة بس حتى لو الـ webhook اتبعت أكتر من مرة
   const updated = await Order.findOneAndUpdate(
-    { _id: order._id, paymentStatus: "unpaid", status: "pending" },
-    { $set: { paymentStatus: "paid", status: "confirmed", paymentTransactionId: String(obj.id) }, $unset: { expiresAt: 1 } }
+    { _id: orderId, paymentStatus: "unpaid", status: "pending" },
+    {
+      $set: {
+        paymentStatus: "paid",
+        status: "confirmed",
+        paymentTransactionId: String(obj.id),
+      },
+      $unset: { expiresAt: true },
+    },
+    { returnDocument: "after" },
   );
   if (!updated && order.status === "cancelled") {
     // اتدفع بعد ما الأوردر اتلغى (وقته خلص): محتاج refund يدوي
-    console.error("PAID AFTER CANCEL - refund needed:", String(order._id), obj.id);
+    console.error(
+      "PAID AFTER CANCEL - refund needed:",
+      String(order._id),
+      obj.id,
+    );
   }
 
   res.sendStatus(200);
