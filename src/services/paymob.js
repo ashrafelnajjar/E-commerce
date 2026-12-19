@@ -36,7 +36,7 @@ const createIntention = async (order, user) => {
     },
     special_reference: String(order._id), // بيرجع لنا في الـ webhook (merchant_order_id)
     notification_url: `${process.env.APP_URL}/api/v1/payments/webhook`,
-    redirection_url :`${process.env.APP_URL}/api/v1/payment-result`
+    redirection_url :`${process.env.APP_URL}/payment-result`
   };
  
 
