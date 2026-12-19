@@ -55,10 +55,6 @@ const paymobWebhook = async (req, res) => {
     (mongoose.isValidObjectId(orderId) && (await Order.findById(orderId))) ||
     (obj.order?.id &&
       (await Order.findOne({ paymobOrderId: String(obj.order.id) })));
-   console.log(orderId)   
-   console.log("#############")   
-   console.log(order)   
-
   if (!order) {
     console.warn("Paymob webhook: order not found", orderId, obj.order?.id);
     return res.sendStatus(200); // 200 عشان Paymob ما يعيدش الإرسال على أوردر مش موجود

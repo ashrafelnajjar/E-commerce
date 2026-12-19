@@ -40,7 +40,7 @@ app.use("/api/v1/order", routerorder);
 app.use("/api/v1/product", routerproduct);
 app.use("/api/v1/cart", routercart);
 app.use("/api/v1/category", routercategory);
-app.use("/api/v1/payment", routerpaymob);
+app.use("/api/v1/payments", routerpaymob);
 app.get("/payment-result", (req, res) => {
   const ok = req.query.success === "true";
   res
