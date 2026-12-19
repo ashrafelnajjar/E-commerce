@@ -64,11 +64,11 @@ const paymobWebhook = async (req, res) => {
     return res.sendStatus(200); // 200 عشان Paymob ما يعيدش الإرسال على أوردر مش موجود
   }
 
-  const paid = obj.success === true && obj.pending === false;
-  if (!paid) {
-    // فشل أو لسه pending: الأوردر يفضل unpaid لحد ما يدفع أو يخلص وقته
-    return res.sendStatus(200);
-  }
+  // const paid = obj.success === true && obj.pending === false;
+  // if (!paid) {
+  //   // فشل أو لسه pending: الأوردر يفضل unpaid لحد ما يدفع أو يخلص وقته
+  //   return res.sendStatus(200);
+  // }
 
   // المبلغ لازم يساوي إجمالي الأوردر بالظبط
   if (
