@@ -55,9 +55,9 @@ const paymobWebhook = async (req, res) => {
     (mongoose.isValidObjectId(orderId) && (await Order.findById(orderId))) ||
     (obj.order?.id &&
       (await Order.findOne({ paymobOrderId: String(obj.order.id) })));
-   console.log(orderId)   
-   console.log("#############")   
-   console.log(order)   
+  console.log(orderId);
+  console.log("#############");
+  console.log(order);
 
   if (!order) {
     console.warn("Paymob webhook: order not found", orderId, obj.order?.id);
@@ -88,11 +88,9 @@ const paymobWebhook = async (req, res) => {
   const updated = await Order.findOneAndUpdate(
     { _id: orderId, paymentStatus: "unpaid", status: "pending" },
     {
-      $set: {
-        paymentStatus: "paid",
-        status: "confirmed",
-        paymentTransactionId: String(obj.id),
-      },
+      paymentStatus: "paid",
+      status: "confirmed",
+      paymentTransactionId: String(obj.id),
       $unset: { expiresAt: true },
     },
     { returnDocument: "after" },
