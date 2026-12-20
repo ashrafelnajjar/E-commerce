@@ -9,7 +9,7 @@ const sendViaBrevo = async ({ to, subject, html }) => {
       accept: "application/json",
     },
     body: JSON.stringify({
-      sender: { name: "Auth System", email: process.env.EMAIL_USER },
+      sender: { name: "E-commerce", email: process.env.EMAIL_USER },
       to: [{ email: to }],
       subject,
       htmlContent: html,
@@ -38,7 +38,7 @@ const getTransporter = () => {
 
 const sendViaGmail = async ({ to, subject, html }) => {
   await getTransporter().sendMail({
-    from: `"Auth System" <${process.env.EMAIL_USER}>`,
+    from: `"e-commerce" <${process.env.EMAIL_USER}>`,
     to,
     subject,
     html,

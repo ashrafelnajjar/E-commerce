@@ -3,15 +3,19 @@ const AppError = require("../utils/AppError");
 
 const BASE_URL = "https://accept.paymob.com";
 
+const PAYMENT_WINDOW_MS = 10 * 60 * 1000; 
+const PAYMENT_WINDOW_SECONDS = PAYMENT_WINDOW_MS / 1000;
+
 // بيعمل intention (طلب دفع) ويرجّع client_secret
 const createIntention = async (order, user) => {
   const [firstName, ...rest] = order.shippingAddress.fullName
-    .trim()
-    .split(/\s+/);
-
+  .trim()
+  .split(/\s+/);
+  
   const body = {
     amount: Math.round(order.total * 100), // بالقرش
     currency: "EGP",
+    expiration: PAYMENT_WINDOW_SECONDS,
     payment_methods: [Number(process.env.PAYMOB_INTEGRATION_ID)],
     items: order.items.map((i) => ({
       name: String(i.name).slice(0, 50),
