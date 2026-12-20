@@ -4,7 +4,7 @@ const createClient = require("redis");
 const morgan = require("morgan");
 const cors = require("cors");
 const connectDB = require("./src/config/db");
-const startExpire = require("./src/jobs/expireOrders")
+const { startExpireJob } = require("./src/jobs/expireOrders");
 const notfound = require("./src/middlewares/notfound");
 const errorhandler = require("./src/middlewares/error");
 const rateLimiter = require("./src/middlewares/ratelimiter");
@@ -14,14 +14,14 @@ const routerpaymob = require("./src/routers/paymob");
 const routerproduct = require("./src/routers/product");
 const routercart = require("./src/routers/cart");
 const routerorder = require("./src/routers/order");
-const routercategory = require("./src/routers/category")
+const routercategory = require("./src/routers/category");
 
 const app = express();
 app.use(express.json());
 app.use(
   "/api",
   rateLimiter({
-    windowMs:  60 * 1000,
+    windowMs: 60 * 1000,
     limit: 50,
     prefix: "rl:global:",
   }),
@@ -53,8 +53,6 @@ app.get("/payment-result", (req, res) => {
     );
 });
 
-
-
 app.use("/", (req, res) => {
   res.status(200).json({ message: "success" });
 });
@@ -63,6 +61,6 @@ app.use(notfound);
 app.use(errorhandler);
 const PORT = process.env.PORT || 5000;
 connectDB().then(() => {
-  startExpire()
+  startExpireJob();
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 });
