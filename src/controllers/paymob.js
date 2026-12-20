@@ -96,6 +96,7 @@ const paymobWebhook = async (req, res) => {
     },
     { returnDocument: "after" },
   ).populate("user", "email name");
+  
   if (updated) {
     const itemsHtml = updated.items
       .map(
@@ -150,7 +151,7 @@ const paymobWebhook = async (req, res) => {
         </p>
       </div>
     </div>
-  `;
+   `;
     try {
       await sendEmail({
         to: updated.user.email,

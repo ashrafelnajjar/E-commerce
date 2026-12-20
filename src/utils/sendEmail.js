@@ -50,4 +50,4 @@ const sendViaGmail = async ({ to, subject, html }) => {
 //   return sendViaGmail(options);
 // };
 
-module.exports = sendViaGmail;
+module.exports = sendViaGmail; 
