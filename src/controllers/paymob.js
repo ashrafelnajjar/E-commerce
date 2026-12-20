@@ -95,7 +95,7 @@ const paymobWebhook = async (req, res) => {
       $unset: { expiresAt: true },
     },
     { returnDocument: "after" },
-  );
+  ).populate("user", "email name");
   if (updated) {
     const itemsHtml = updated.items
       .map(
