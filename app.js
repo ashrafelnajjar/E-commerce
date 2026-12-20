@@ -4,6 +4,7 @@ const createClient = require("redis");
 const morgan = require("morgan");
 const cors = require("cors");
 const connectDB = require("./src/config/db");
+const startExpire = require("./src/jobs/expireOrders")
 const notfound = require("./src/middlewares/notfound");
 const errorhandler = require("./src/middlewares/error");
 const rateLimiter = require("./src/middlewares/ratelimiter");
@@ -62,5 +63,6 @@ app.use(notfound);
 app.use(errorhandler);
 const PORT = process.env.PORT || 5000;
 connectDB().then(() => {
+  startExpire()
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 });

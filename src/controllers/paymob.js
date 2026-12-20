@@ -97,9 +97,6 @@ const paymobWebhook = async (req, res) => {
     { returnDocument: "after" },
   );
   if (updated) {
-    const paidAt = new Date().toLocaleString("en-GB", {
-      timeZone: "Africa/Cairo",
-    });
     const itemsHtml = updated.items
       .map(
         (item) => `

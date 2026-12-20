@@ -80,7 +80,7 @@ const createOrder = async (req, res) => {
       total,
       expiresAt:
         paymentMethod === "online"
-          ? new Date(Date.now() + 10 * 60 * 1000)
+          ? new Date(Date.now() + 11 * 60 * 1000)
           : undefined,
     });
 
