@@ -4,7 +4,7 @@ const createClient = require("redis");
 const morgan = require("morgan");
 const cors = require("cors");
 const connectDB = require("./src/config/db");
-const { startExpireJob } = require("./src/jobs/expireOrders");
+
 const notfound = require("./src/middlewares/notfound");
 const errorhandler = require("./src/middlewares/error");
 const rateLimiter = require("./src/middlewares/ratelimiter");
@@ -15,7 +15,7 @@ const routerproduct = require("./src/routers/product");
 const routercart = require("./src/routers/cart");
 const routerorder = require("./src/routers/order");
 const routercategory = require("./src/routers/category");
-
+const routerCron =  require("./src/routers/cron")
 const app = express();
 app.use(express.json());
 app.use(
@@ -36,7 +36,7 @@ app.use(
   }),
   routerauth,
 );
-
+app.use("/cron", routerCron)
 app.use("/api/v1/order", routerorder);
 app.use("/api/v1/product", routerproduct);
 app.use("/api/v1/cart", routercart);
@@ -61,6 +61,6 @@ app.use(notfound);
 app.use(errorhandler);
 const PORT = process.env.PORT || 5000;
 connectDB().then(() => {
-  startExpireJob();
+
   app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
 });
