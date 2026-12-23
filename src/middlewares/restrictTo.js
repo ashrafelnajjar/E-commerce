@@ -1,12 +1,11 @@
 const AppError = require("../utils/AppError")
 
-const restrictTo = (allowedRole) => {
+const restrictTo = (...allowedRoles) => {
   return (req, res, next) => {
-
-    if (!allowedRole === req.user.role) {
+    if (!allowedRoles.includes(req.user?.role)) {
       throw new AppError("you don't have access for it", 403)
     }
-    next();
+    next()
   };
 };
 module.exports = restrictTo

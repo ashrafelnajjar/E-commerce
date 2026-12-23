@@ -4,7 +4,6 @@ const AppError = require("../utils/AppError");
 const paymob = require("../services/paymob");
 const sendEmail = require("../utils/sendEmail");
 
-// بيبدأ الدفع لأوردر أونلاين ويرجّع لينك الدفع
 const startPayment = async (order, user) => {
   const { clientSecret, intentionOrderId } = await paymob.createIntention(
     order,
@@ -37,7 +36,6 @@ const payOrder = async (req, res) => {
   res.status(200).json({ status: "success", data: { paymentUrl } });
 };
 
-// POST /paymob/webhook?hmac=...   (Paymob هو اللي بيندهه)
 const paymobWebhook = async (req, res) => {
   const obj = req.body?.obj;
   if (!obj || !paymob.verifyHmac(obj, req.query.hmac)) {
@@ -62,16 +60,9 @@ const paymobWebhook = async (req, res) => {
 
   if (!order) {
     console.warn("Paymob webhook: order not found", orderId, obj.order?.id);
-    return res.sendStatus(200); // 200 عشان Paymob ما يعيدش الإرسال على أوردر مش موجود
+    return res.sendStatus(200);
   }
 
-  // const paid = obj.success === true && obj.pending === false;
-  // if (!paid) {
-  //   // فشل أو لسه pending: الأوردر يفضل unpaid لحد ما يدفع أو يخلص وقته
-  //   return res.sendStatus(200);
-  // }
-
-  // المبلغ لازم يساوي إجمالي الأوردر بالظبط
   if (
     Number(obj.amount_cents) !== Math.round(order.total * 100) ||
     obj.currency !== "EGP"
@@ -85,7 +76,6 @@ const paymobWebhook = async (req, res) => {
     return res.sendStatus(200);
   }
 
-  // atomic + idempotent: بينجح مرة واحدة بس حتى لو الـ webhook اتبعت أكتر من مرة
   const updated = await Order.findOneAndUpdate(
     { _id: orderId, paymentStatus: "unpaid", status: "pending" },
     {
@@ -96,7 +86,7 @@ const paymobWebhook = async (req, res) => {
     },
     { returnDocument: "after" },
   ).populate("user", "email name");
-  
+
   if (updated) {
     const itemsHtml = updated.items
       .map(
@@ -110,29 +100,29 @@ const paymobWebhook = async (req, res) => {
       )
       .join("");
     const html = `
-    <div dir="rtl" style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #eee; border-radius: 8px; overflow: hidden;">
+  <div dir="ltr" style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #eee; border-radius: 8px; overflow: hidden;">
       <div style="background-color: #111827; color: #fff; padding: 20px; text-align: center;">
-        <h2 style="margin: 0;">تم تأكيد الدفع بنجاح 🎉</h2>
+        <h2 style="margin: 0;">Payment has been successfully confirmed. 🎉</h2>
       </div>
 
       <div style="padding: 20px; color: #333; line-height: 1.6;">
-        <p>أهلاً <strong>${updated.shippingAddress.fullName}</strong>،</p>
-        <p>شكراً لك! تم استلام دفعتك وتأكيد طلبك بنجاح. جاري الآن تجهيزه للشحن.</p>
+        <p>Hi <strong>${updated.shippingAddress.fullName}</strong>,</p>
+        <p>Thank you! Your payment has been received and your order is now confirmed. We are getting it ready for shipment.</p>
 
         <div style="background-color: #f9fafb; padding: 12px 16px; border-radius: 6px; margin: 16px 0;">
-          <p style="margin: 4px 0;"><strong>رقم الطلب:</strong> ${updated._id}</p>
-          <p style="margin: 4px 0;"><strong>حالة الدفع:</strong> مدفوع (Paid)</p>
-          <p style="margin: 4px 0;"><strong>المبلغ الإجمالي:</strong> ${updated.total} EGP</p>
-          <p style="margin: 4px 0;"><strong>رقم العملية:</strong> ${updated.paymentTransactionId || "—"}</p>
+          <p style="margin: 4px 0;"><strong>Order ID:</strong> ${updated._id}</p>
+          <p style="margin: 4px 0;"><strong>Payment Status:</strong> Paid</p>
+          <p style="margin: 4px 0;"><strong>Total Amount:</strong> ${updated.total} EGP</p>
+          <p style="margin: 4px 0;"><strong>Transaction ID:</strong> ${updated.paymentTransactionId || "—"}</p>
         </div>
 
-        <h3 style="margin-top: 20px;">تفاصيل المنتجات:</h3>
+        <h3 style="margin-top: 20px;">Order Items:</h3>
         <table style="width: 100%; border-collapse: collapse; margin-top: 8px;">
           <thead>
             <tr style="background-color: #f3f4f6;">
-              <th style="padding: 8px; text-align: right;">المنتج</th>
-              <th style="padding: 8px; text-align: center;">الكمية</th>
-              <th style="padding: 8px; text-align: right;">السعر</th>
+              <th style="padding: 8px; text-align: left;">Item</th>
+              <th style="padding: 8px; text-align: center;">Quantity</th>
+              <th style="padding: 8px; text-align: right;">Price</th>
             </tr>
           </thead>
           <tbody>
@@ -140,17 +130,18 @@ const paymobWebhook = async (req, res) => {
           </tbody>
         </table>
 
-        <h3 style="margin-top: 20px;">عنوان الشحن:</h3>
+        <h3 style="margin-top: 20px;">Shipping Address:</h3>
         <p style="margin: 4px 0;">
-          ${updated.shippingAddress.street}، ${updated.shippingAddress.city}<br/>
-          هاتف: ${updated.shippingAddress.phone}
+          ${updated.shippingAddress.street}, ${updated.shippingAddress.city}<br/>
+          Phone: ${updated.shippingAddress.phone}
         </p>
 
-        <p style="margin-top: 24px; font-size: 13px; color: #666;">
-          لو عندك أي استفسار بخصوص طلبك، تقدر ترد على الإيميل ده وهنساعدك في أسرع وقت.
+        <p style="margin: 24px 0; font-size: 13px; color: #666;">
+          If you have any questions about your order, just reply to this email and we'll help as soon as possible.
         </p>
       </div>
     </div>
+
    `;
     try {
       await sendEmail({
@@ -163,7 +154,6 @@ const paymobWebhook = async (req, res) => {
     }
   }
   if (!updated && order.status === "cancelled") {
-    // اتدفع بعد ما الأوردر اتلغى (وقته خلص): محتاج refund يدوي
     console.error(
       "PAID AFTER CANCEL - refund needed:",
       String(order._id),

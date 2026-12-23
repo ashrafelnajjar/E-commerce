@@ -11,8 +11,8 @@ const joivalidation = require("../middlewares/joi-validation");
 const auth = require("../middlewares/auth");
 const restrictTo = require("../middlewares/restrictTo")
 
-router.post("/",joivalidation(createCategorySchema) , createCategory)
-router.patch("/:id",joivalidation(updateCategorySchema) , updateCategory)
-router.delete("/:id",joivalidation(deleteCategorySchema) , deleteCategory)
+router.post("/",auth ,restrictTo("admin"),joivalidation(createCategorySchema) , createCategory)
+router.patch("/:id",auth ,restrictTo("admin"),joivalidation(updateCategorySchema) , updateCategory)
+router.delete("/:id",auth ,restrictTo("admin"),joivalidation(deleteCategorySchema) , deleteCategory)
 
 module.exports= router

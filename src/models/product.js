@@ -1,5 +1,13 @@
 const mongoose = require("mongoose");
 
+const variantImageSchema = new mongoose.Schema(
+  {
+    url: { type: String, required: true },
+    fileId: { type: String, default: null },
+  },
+  { _id: false },
+);
+
 const variantSchema = new mongoose.Schema({
   sku: { type: String, required: true },
   color:{ type: String ,required : true},
@@ -8,6 +16,7 @@ const variantSchema = new mongoose.Schema({
   price: { type: Number, required: true },
   stock: { type: Number, default: 0, min: 0 },
   sold : { type: Number, default: 0, min: 0 },
+  images: { type: [variantImageSchema], default: [] },
 });
 
 const productSchema = new mongoose.Schema({

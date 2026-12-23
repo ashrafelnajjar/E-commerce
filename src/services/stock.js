@@ -18,7 +18,7 @@ const stockOps = (item, qty) => {
   };
 };
 
-// بيرجّع المخزون للعناصر اللي اتحجزت (rollback / إلغاء)
+
 const restoreStock = async (items) => {
   for (const it of items) {
     const ops = stockOps(it, it.quantity);

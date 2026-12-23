@@ -23,11 +23,11 @@ const addCart = async (req, res) => {
     (v) => v._id.toString() === variantId.toString(),
   );
   if (!variant) {
-    return next(new AppError("الـ variant غير موجود", 404));
+    return next(new AppError("product not found", 404));
   }
 
   if (quantity < 1)
-    throw new AppError("quantity must be greateror equal than 1", 409);
+    throw new AppError("quantity must be greater or equal than 1", 409);
   const productprice = variant.price;
   const stock = variant.stock;
   // console.log(stock);
@@ -71,12 +71,21 @@ const addCart = async (req, res) => {
       0,
     );
   }
+  const productObj = typeof product.toObject === "function" ? product.toObject() : product;
+  const normalizedProduct = {
+    ...productObj,
+    variants: (productObj.variants || []).map((variant) => ({
+      ...variant,
+      images: variant.images || [],
+    })),
+  };
+
   await cart.save();
   res.status(200).json({
     status: "success",
     message: "The product has been successfully added to the cart.",
     data: {
-      product,
+      product: normalizedProduct,
     },
   });
 };
@@ -111,10 +120,13 @@ const getCart = async (req, res, next) => {
         (v) => v._id?.toString() === item.variant?.toString(),
       );
 
+      const variantImages = matchedVariant?.images || [];
+
       let cleanProduct = null;
       if (productDoc) {
         const { variants, ...restProduct } = productDoc;
-        cleanProduct = restProduct;
+        // images هنا = صور الـ variant المختار عشان تبان مباشرة في الـ cart
+        cleanProduct = { ...restProduct, images: variantImages };
       }
 
       const quantity = Number(item.quantity) || 0;
@@ -123,7 +135,7 @@ const getCart = async (req, res, next) => {
       return {
         _id: item._id,
         product: cleanProduct,
-        variant: matchedVariant || null,
+        variant: matchedVariant ? { ...matchedVariant, images: variantImages } : null,
         quantity,
         Price: unitPrice,
         itemTotal: quantity * unitPrice,
@@ -184,7 +196,7 @@ const updateCart = async (req, res, next) => {
       return next(new AppError("item not found", 404));
     }
 
-    // لو الكمية <= 0 نحذف العنصر من السلة
+    //quantity <= 0  delete it 
     if (newQty <= 0) {
       cart.cartItems.splice(itemIndex, 1);
     } else {
@@ -196,7 +208,7 @@ const updateCart = async (req, res, next) => {
       );
 
       if (!product || !product.isAvailable) {
-        return next(new AppError("المنتج غير متاح حالياً", 404));
+        return next(new AppError("product not available now.", 404));
       }
 
       const matchedVariant = product.variants?.find(
@@ -209,7 +221,7 @@ const updateCart = async (req, res, next) => {
       if (Number.isNaN(availableStock) || newQty > availableStock) {
         return next(
           new AppError(
-            `الكمية المتاحة فقط ${Math.max(0, availableStock || 0)} قطعة`,
+            `available quantity :${Math.max(0, availableStock || 0)} pieces`,
             409,
           ),
         );
@@ -231,7 +243,7 @@ const updateCart = async (req, res, next) => {
 
     return res.status(200).json({
       status: "success",
-      message: newQty <= 0 ? "تم حذف العنصر من السلة" : "تم تحديث السلة بنجاح",
+      message: newQty <= 0 ?"The item has been removed from the cart." : "The cart has been updated successfully.",
       data: { cart },
     });
   } catch (err) {

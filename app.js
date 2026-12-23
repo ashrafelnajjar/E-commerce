@@ -15,6 +15,7 @@ const routerproduct = require("./src/routers/product");
 const routercart = require("./src/routers/cart");
 const routerorder = require("./src/routers/order");
 const routercategory = require("./src/routers/category");
+const routerupload = require("./src/routers/upload");
 const routerCron =  require("./src/routers/cron")
 const app = express();
 app.use(express.json());
@@ -41,6 +42,7 @@ app.use("/api/v1/order", routerorder);
 app.use("/api/v1/product", routerproduct);
 app.use("/api/v1/cart", routercart);
 app.use("/api/v1/category", routercategory);
+app.use("/api/v1/upload", routerupload);
 app.use("/api/v1/payments", routerpaymob);
 app.get("/payment-result", (req, res) => {
   const ok = req.query.success === "true";

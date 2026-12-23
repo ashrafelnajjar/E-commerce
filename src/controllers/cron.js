@@ -1,6 +1,6 @@
 const Order = require("../models/order");
 
-// GET /cron/expire-orders   (Vercel Cron أو أي pinger خارجي)
+
 const expireOrdersCron = async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.authorization !== `Bearer ${secret}`) {

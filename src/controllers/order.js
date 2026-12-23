@@ -5,16 +5,13 @@ const AppError = require("../utils/AppError");
 const { startPayment } = require("./paymob");
 const { stockOps, restoreStock } = require("../services/stock");
 
-// POST /orders   { shippingAddress, paymentMethod }
 const createOrder = async (req, res) => {
   const { shippingAddress, paymentMethod } = req.body;
 
-  // 1) الـ cart
   const cart = await Cart.findOne({ user: req.user._id });
   if (!cart || cart.cartItems.length === 0)
     throw new AppError("Your cart is empty", 400);
 
-  // 2) المنتجات موجودة؟ + الـ stock كفاية؟ (والسعر من الداتابيز مش من الـ cart)
   const products = await Product.find({
     _id: { $in: cart.cartItems.map((i) => i.product) },
   });
@@ -28,8 +25,8 @@ const createOrder = async (req, res) => {
       problems.push("a product in your cart is no longer available");
       continue;
     }
-    let price = p.price;
-    let stock = p.stock;
+    let price;
+    let stock;
     let sku;
     if (p.variants.length > 0) {
       const v = ci.variant && p.variants.id(ci.variant);
@@ -59,7 +56,6 @@ const createOrder = async (req, res) => {
   }
   if (problems.length) throw new AppError(problems.join(" | "), 409);
 
-  // 3) نحجز المخزون (atomic لكل عنصر)، ولو واحد فشل نرجّع اللي اتحجز
   const reserved = [];
   try {
     for (const it of items) {
@@ -70,7 +66,6 @@ const createOrder = async (req, res) => {
       reserved.push(it);
     }
 
-    // 4) نعمل الأوردر
     const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
     const order = await Order.create({
       user: req.user._id,
@@ -84,10 +79,8 @@ const createOrder = async (req, res) => {
           : undefined,
     });
 
-    // 5) نفضّي الـ cart
     await Cart.deleteOne({ _id: cart._id });
 
-    // 6) دفع أونلاين: نجهّز لينك الدفع (لو فشل الأوردر يفضل موجود وتقدر تعيد من /orders/:id/pay)
     let paymentUrl = null;
     if (paymentMethod === "online") {
       try {
@@ -106,11 +99,11 @@ const createOrder = async (req, res) => {
       data: { order, paymentUrl },
     });
   } catch (err) {
-    await restoreStock(reserved); // أي فشل = المخزون يرجع زي ما كان
+    await restoreStock(reserved);
     throw err;
   }
 };
-// GET /orders?status=pending&page=1&limit=10   (أوردراتي أنا)
+// my orders
 const getMyOrders = async (req, res) => {
   const page = Number(req.query.page) || 1;
   const limit = Number(req.query.limit) || 10;
@@ -135,20 +128,18 @@ const getMyOrders = async (req, res) => {
   });
 };
 
-// GET /orders/:id   (صاحب الأوردر أو الأدمن)
+//admin or order person
 const getOrder = async (req, res) => {
   const filter = { _id: req.params.id };
   if (req.user.role !== "admin") filter.user = req.user._id;
 
   const order = await Order.findOne(filter);
-  if (!order) throw new AppError("Order not found", 404); // نفس الرد لو مش بتاعك: ما نكشفش وجوده
+  if (!order) throw new AppError("Order not found", 404);
 
   res.status(200).json({ status: "success", data: { order } });
 };
 
-// DELETE /orders/:id   = إلغاء الأوردر (مش مسح): المخزون يرجع والأوردر يفضل في السجل
 const cancelOrder = async (req, res) => {
-  // atomic: بيتلغي مرة واحدة بس، ومش بيتلغي لو اتدفع أو اتشحن
   const order = await Order.findOneAndUpdate(
     {
       _id: req.params.id,
